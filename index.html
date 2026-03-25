@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<title>Node Network</title>
+	<style>
+		* {
+			box-sizing: border-box;
+			margin: 0;
+			padding: 0;
+		}
+
+		body {
+			background: #0d0d0f;
+			overflow: hidden;
+			font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+			color: #e0ddff;
+			height: 100vh;
+			display: flex;
+			flex-direction: column;
+		}
+
+		#tab-bar {
+			display: flex;
+			align-items: center;
+			height: 44px;
+			padding: 0 8px 0 80px;
+			background: #0d0d0f;
+			border-bottom: 1px solid rgba(255,255,255,0.06);
+			gap: 4px;
+			flex-shrink: 0;
+			-webkit-app-region: drag;
+		}
+
+		.tab {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			padding: 0 12px;
+			height: 28px;
+			border-radius: 6px;
+			font-size: 12px;
+			color: rgba(255,255,255,0.4);
+			cursor: pointer;
+			flex-shrink: 0;
+			max-width: 160px;
+			-webkit-app-region: no-drag;
+			transition: background 0.15s;
+			border: 1px solid transparent;
+		}
+
+		.tab:hover {
+			background: rgba(255,255,255,0.06);
+			color: rgba(255,255,255,0.7);
+		}
+
+		.tab.active {
+			background: rgba(124,111,255,0.15);
+			border-color: rgba(124,111,255,0.25);
+			color: #fff;
+		}
+
+		.tab .tab-close {
+			width: 14px;
+			height: 14px;
+			border-radius: 50%;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 10px;
+			color: rgba(255,255,255,0.3);
+			flex-shrink: 0;
+			margin-left: 2px;
+		}
+
+		.tab .tab-close:hover {
+			background: rgba(255,255,255,0.15);
+			color: #fff;
+		}
+
+		.tab .tab-name {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		#new-tab-btn {
+			width: 28px;
+			height: 28px;
+			border-radius: 6px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 16px;
+			color: rgba(255,255,255,0.3);
+			cursor: pointer;
+			-webkit-app-region: no-drag;
+			flex-shrink: 0;
+			border: none;
+			background: none;
+		}
+
+		#new-tab-btn:hover {
+			background: rgba(255,255,255,0.06);
+			color: rgba(255,255,255,0.7);
+		}
+
+		#view-container {
+			flex: 1;
+			position: relative;
+			overflow: hidden;
+		}
+
+		.view {
+			position: absolute;
+			inset: 0;
+			display: none;
+		}
+
+		.view.active {
+			display: flex;
+			flex-direction: column;
+		}
+
+		#home-view {
+			padding: 48px;
+			overflow-y: auto;
+		}
+
+		#home-view h1 {
+			font-size: 28px;
+			font-weight: 500;
+			margin-bottom: 8px;
+			color: #fff;
+		}
+
+		#home-view p {
+			font-size: 14px;
+			color: rgba(255,255,255,0.3);
+			margin-bottom: 40px;
+		}
+
+		#networks-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+			gap: 16px;
+		}
+
+		.network-card {
+			background: rgba(255,255,255,0.04);
+			border: 1px solid rgba(255,255,255,0.08);
+			border-radius: 12px;
+			padding: 20px;
+			cursor: pointer;
+			transition: border-color 0.2s, background 0.2s;
+			position: relative;
+		}
+
+		.network-card:hover {
+			background: rgba(124,111,255,0.08);
+			border-color: rgba(124,111,255,0.3);
+		}
+
+		.network-card h3 {
+			font-size: 15px;
+			font-weight: 500;
+			margin-bottom: 6px;
+			color: #fff;
+		}
+
+		.network-card p {
+			font-size: 12px;
+			color: rgba(255,255,255,0.3);
+			margin-bottom: 0;
+		}
+
+
+		.new-network-card {
+			background: transparent;
+			border: 1px dashed rgba(255,255,255,0.15);
+			border-radius: 12px;
+			padding: 20px;
+			cursor: pointer;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 8px;
+			font-size: 13px;
+			color: rgba(255,255,255,0.3);
+			transition: border-color 0.2s, color 0.2s;
+			min-height: 100px;
+		}
+
+		.new-network-card:hover {
+			border-color: rgba(124,111,255,0.4);
+			color: rgba(124,111,255,0.8);
+		}
+
+		canvas {
+            display: block;
+            width: 100%;
+            flex: 1;
+            min-height: 0;
+        }
+
+		@keyframes promptIn {
+			from { opacity: 0; transform: translate(-50%, -50%) scale(0.88); }
+			to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+		}
+
+		#prompt-box {
+			display: none;
+			position: fixed;
+			top: 50%;
+			left: 50%;
+			transform: translate(-50%, -50%);
+			background: rgba(20, 18, 35, 0.75);
+			backdrop-filter: blur(24px);
+			-webkit-backdrop-filter: blur(24px);
+			border: 1px solid rgba(124, 111, 255, 0.25);
+			border-radius: 16px;
+			padding: 28px;
+			z-index: 999;
+			width: 280px;
+			animation: promptIn 0.18s cubic-bezier(0.34, 1.4, 0.64, 1);
+		}
+
+		#prompt-box p {
+			font-size: 11px;
+			color: rgba(255,255,255,0.35);
+			margin-bottom: 14px;
+			letter-spacing: 0.1em;
+			text-transform: uppercase;
+		}
+
+		#prompt-input {
+			width: 100%;
+			padding: 10px 14px;
+			background: rgba(255,255,255,0.06);
+			border: 1px solid rgba(255,255,255,0.1);
+			border-radius: 8px;
+			color: #e0ddff;
+			font-size: 15px;
+			outline: none;
+			box-sizing: border-box;
+			font-family: inherit;
+		}
+
+		#prompt-input:focus { border-color: rgba(124,111,255,0.6); }
+
+		.prompt-buttons {
+			display: flex;
+			gap: 8px;
+			margin-top: 16px;
+		}
+
+		#prompt-ok {
+			flex: 1;
+			padding: 10px;
+			background: #7c6fff;
+			border: none;
+			border-radius: 8px;
+			color: #fff;
+			font-size: 14px;
+			font-weight: 500;
+			cursor: pointer;
+		}
+
+		#prompt-ok:hover { background: #9b8fff; }
+
+		#prompt-cancel {
+			padding: 10px 16px;
+			background: transparent;
+			border: 1px solid rgba(255,255,255,0.1);
+			border-radius: 8px;
+			color: rgba(255,255,255,0.35);
+			font-size: 14px;
+			cursor: pointer;
+		}
+
+		#prompt-cancel:hover { border-color: rgba(255,255,255,0.25); color: rgba(255,255,255,0.6); }
+
+		#hint {
+			position: fixed;
+			bottom: 24px;
+			left: 50%;
+			transform: translateX(-50%);
+			font-size: 12px;
+			color: #444;
+			letter-spacing: 0.05em;
+			pointer-events: none;
+		}
+
+		#network-toolbar {
+			position: absolute;
+			top: 12px;
+			right: 16px;
+			display: flex;
+			gap: 6px;
+			z-index: 100;
+		}
+        
+        #network-view {
+            overflow: hidden;
+        }
+
+		#network-toolbar button {
+			background: rgba(20,18,35,0.8);
+			border: 1px solid rgba(255,255,255,0.1);
+			border-radius: 8px;
+			color: rgba(255,255,255,0.5);
+			padding: 6px 12px;
+			font-size: 12px;
+			cursor: pointer;
+			backdrop-filter: blur(10px);
+		}
+
+		#network-toolbar button:hover {
+			border-color: rgba(124,111,255,0.4);
+			color: #fff;
+		}
+
+		#network-toolbar button.active {
+			background: rgba(124,111,255,0.25);
+			border-color: rgba(124,111,255,0.55);
+			color: #fff;
+		}
+
+		#side-panel {
+			position: fixed;
+			top: 50%;
+			left: 24px;
+			transform: translateY(-50%) scale(0);
+			transform-origin: left center;
+			width: 280px;
+			max-height: 80vh;
+			overflow-y: auto;
+			background: rgba(20, 18, 35, 0.7);
+			backdrop-filter: blur(20px);
+			-webkit-backdrop-filter: blur(20px);
+			border: 1px solid rgba(124, 111, 255, 0.25);
+			border-radius: 16px;
+			padding: 24px;
+			z-index: 200;
+			opacity: 0;
+			pointer-events: none;
+			transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+		}
+
+		#colour-picker {
+			display: none;
+			position: fixed;
+			z-index: 300;
+			background: rgba(20, 18, 35, 0.95);
+			border: 1px solid rgba(124,111,255,0.3);
+			border-radius: 12px;
+			padding: 12px;
+			gap: 8px;
+			flex-wrap: wrap;
+			width: 152px;
+		}
+
+		::-webkit-scrollbar { width: 4px; }
+		::-webkit-scrollbar-track { background: transparent; }
+		::-webkit-scrollbar-thumb { background: rgba(124,111,255,0.3); border-radius: 2px; }
+
+		#name-prompt {
+			display: none;
+			position: fixed;
+			top: 50%;
+			left: 50%;
+			transform: translate(-50%, -50%);
+			background: #1a1a1f;
+			border: 1px solid #333;
+			border-radius: 16px;
+			padding: 28px;
+			z-index: 999;
+			width: 300px;
+		}
+
+		#name-prompt p {
+			font-size: 13px;
+			color: #888;
+			margin-bottom: 16px;
+			letter-spacing: 0.05em;
+			text-transform: uppercase;
+		}
+
+		#name-prompt-input {
+			width: 100%;
+			padding: 10px 14px;
+			background: #0d0d0f;
+			border: 1px solid #333;
+			border-radius: 8px;
+			color: #fff;
+			font-size: 15px;
+			outline: none;
+			margin-bottom: 16px;
+		}
+
+		#name-prompt-input:focus { border-color: #7c6fff; }
+
+		.name-prompt-buttons {
+			display: flex;
+			gap: 8px;
+		}
+
+		#name-prompt-ok {
+			flex: 1;
+			padding: 10px;
+			background: #7c6fff;
+			border: none;
+			border-radius: 8px;
+			color: #fff;
+			font-size: 14px;
+			cursor: pointer;
+		}
+
+		#name-prompt-cancel {
+			padding: 10px 16px;
+			background: transparent;
+			border: 1px solid #333;
+			border-radius: 8px;
+			color: #666;
+			font-size: 14px;
+			cursor: pointer;
+		}
+
+		.shape-btn {
+			background: rgba(255,255,255,0.05);
+			border: 1px solid rgba(255,255,255,0.1);
+			border-radius: 6px;
+			color: rgba(255,255,255,0.5);
+			width: 36px; height: 36px;
+			font-size: 16px;
+			cursor: pointer;
+			display: flex; align-items: center; justify-content: center;
+		}
+		.shape-btn:hover { border-color: rgba(124,111,255,0.4); color: #fff; }
+		.shape-btn.active { background: rgba(124,111,255,0.25); border-color: rgba(124,111,255,0.6); color: #fff; }
+
+		.card-actions {
+			position: absolute; top: 10px; right: 10px;
+			display: none; gap: 4px; align-items: center;
+		}
+		.network-card:hover .card-actions { display: flex; }
+		.card-duplicate, .card-delete {
+			width: 22px; height: 22px;
+			display: flex; align-items: center; justify-content: center;
+			border-radius: 4px; cursor: pointer; font-size: 13px;
+			color: rgba(255,255,255,0.35);
+		}
+		.card-duplicate:hover { color: #fff; background: rgba(124,111,255,0.3); }
+		.card-delete:hover { color: #ff6b6b; background: rgba(255,80,80,0.2); }
+	</style>
+</head>
+<body>
+
+	<div id="tab-bar">
+		<button id="new-tab-btn">+</button>
+	</div>
+
+	<div id="view-container">
+
+		<div id="home-view" class="view active">
+			<h1>Node Network</h1>
+			<p>Your relationship maps</p>
+			<div id="networks-grid"></div>
+		</div>
+
+		<div id="network-view" class="view" style="position:relative;flex-direction:column;height:100%;">
+			<canvas id="graph"></canvas>
+
+			<div id="network-toolbar">
+				<div style="position:relative;">
+					<input id="search-input" type="text" placeholder="Search…"
+						style="background:rgba(20,18,35,0.8);border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:rgba(255,255,255,0.8);padding:6px 28px 6px 12px;font-size:12px;outline:none;width:160px;backdrop-filter:blur(10px);font-family:inherit;" />
+					<span id="search-clear" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);color:rgba(255,255,255,0.3);font-size:14px;cursor:pointer;display:none;line-height:1;">×</span>
+				</div>
+				<button id="btn-constellation" title="Constellation mode">✦</button>
+				<button id="btn-rigid" title="Rigid mode">⊙</button>
+				<button id="btn-export">Export</button>
+				<button id="btn-import">Import</button>
+			</div>
+
+			<div id="side-panel">
+				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+					<span style="font-size:11px;letter-spacing:0.1em;color:rgba(255,255,255,0.3);text-transform:uppercase;">Person</span>
+					<button id="panel-close" style="background:none;border:none;color:rgba(255,255,255,0.3);font-size:18px;cursor:pointer;padding:0;line-height:1;">×</button>
+				</div>
+
+				<div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+					<div id="panel-avatar" style="width:48px;height:48px;border-radius:50%;background:#7c6fff;border:2px solid rgba(124,111,255,0.5);flex-shrink:0;cursor:pointer;"></div>
+					<input id="panel-name" type="text" placeholder="Name" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:#fff;font-size:16px;font-weight:500;padding:8px 12px;width:100%;outline:none;" />
+				</div>
+				<div id="panel-shape-picker" style="display:flex;gap:6px;margin-bottom:16px;">
+					<button class="shape-btn" data-shape="circle" title="Circle">○</button>
+					<button class="shape-btn" data-shape="square" title="Square">□</button>
+					<button class="shape-btn" data-shape="diamond" title="Diamond">◇</button>
+					<button class="shape-btn" data-shape="hexagon" title="Hexagon">⬡</button>
+				</div>
+
+				<div style="margin-bottom:16px;">
+					<div style="font-size:11px;letter-spacing:0.08em;color:rgba(255,255,255,0.3);text-transform:uppercase;margin-bottom:8px;">Location</div>
+					<input id="panel-location" type="text" placeholder="City, country..." style="width:100%;padding:8px 12px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:#e0ddff;font-size:13px;outline:none;box-sizing:border-box;" />
+				</div>
+
+				<div style="margin-bottom:16px;">
+					<div style="font-size:11px;letter-spacing:0.08em;color:rgba(255,255,255,0.3);text-transform:uppercase;margin-bottom:8px;">Notes</div>
+					<textarea id="panel-notes" placeholder="Add notes about this person..." style="width:100%;height:90px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:#e0ddff;font-size:13px;padding:10px 12px;resize:none;outline:none;font-family:inherit;box-sizing:border-box;"></textarea>
+				</div>
+
+				<div style="margin-bottom:20px;">
+					<div style="font-size:11px;letter-spacing:0.08em;color:rgba(255,255,255,0.3);text-transform:uppercase;margin-bottom:8px;">Connected to</div>
+					<div id="panel-connections" style="display:flex;flex-direction:column;gap:6px;"></div>
+				</div>
+
+				<div style="font-size:11px;color:rgba(255,255,255,0.2);margin-bottom:16px;" id="panel-date"></div>
+
+				<button id="panel-reorganise" style="width:100%;padding:10px;background:rgba(124,111,255,0.1);border:1px solid rgba(124,111,255,0.3);border-radius:8px;color:rgba(180,170,255,0.8);font-size:13px;cursor:pointer;margin-bottom:8px;">Reorganise around this person</button>
+
+				<button id="panel-delete" style="width:100%;padding:10px;background:rgba(255,80,80,0.1);border:1px solid rgba(255,80,80,0.3);border-radius:8px;color:rgba(255,100,100,0.8);font-size:13px;cursor:pointer;">Delete person</button>
+			</div>
+
+			<div id="colour-picker">
+				<div class="colour-swatch" data-colour="#7c6fff" style="width:28px;height:28px;border-radius:50%;background:#7c6fff;cursor:pointer;"></div>
+				<div class="colour-swatch" data-colour="#ff6b9d" style="width:28px;height:28px;border-radius:50%;background:#ff6b9d;cursor:pointer;"></div>
+				<div class="colour-swatch" data-colour="#6bffb8" style="width:28px;height:28px;border-radius:50%;background:#6bffb8;cursor:pointer;"></div>
+				<div class="colour-swatch" data-colour="#ffb86b" style="width:28px;height:28px;border-radius:50%;background:#ffb86b;cursor:pointer;"></div>
+				<div class="colour-swatch" data-colour="#6bb5ff" style="width:28px;height:28px;border-radius:50%;background:#6bb5ff;cursor:pointer;"></div>
+				<div class="colour-swatch" data-colour="#ff6b6b" style="width:28px;height:28px;border-radius:50%;background:#ff6b6b;cursor:pointer;"></div>
+				<div class="colour-swatch" data-colour="#ffffff" style="width:28px;height:28px;border-radius:50%;background:#ffffff;cursor:pointer;"></div>
+				<div class="colour-swatch" data-colour="#aaaaaa" style="width:28px;height:28px;border-radius:50%;background:#aaaaaa;cursor:pointer;"></div>
+			</div>
+
+			<div id="hint">Click anywhere to add a person</div>
+		</div>
+
+	</div>
+
+	<div id="prompt-box">
+		<p>Add person</p>
+		<input id="prompt-input" type="text" placeholder="Enter a name..." />
+		<div class="prompt-buttons">
+			<button id="prompt-ok">Add</button>
+			<button id="prompt-cancel">Cancel</button>
+		</div>
+	</div>
+
+	<div id="name-prompt">
+		<p>Network name</p>
+		<input id="name-prompt-input" type="text" placeholder="e.g. Friends, Family..." />
+		<div class="name-prompt-buttons">
+			<button id="name-prompt-ok">Create</button>
+			<button id="name-prompt-cancel">Cancel</button>
+		</div>
+	</div>
+
+	<div id="preset-prompt" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1000;background:rgba(20,18,35,0.85);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(124,111,255,0.25);border-radius:16px;padding:28px 32px;min-width:320px;text-align:center;">
+		<p style="margin:0 0 20px;font-size:15px;font-weight:500;color:rgba(255,255,255,0.9);">Choose a template</p>
+		<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
+			<button class="preset-btn" data-preset="none" style="padding:10px 16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:rgba(255,255,255,0.7);font-size:13px;cursor:pointer;text-align:left;">🌐 Open — no preference</button>
+			<button class="preset-btn" data-preset="friends" style="padding:10px 16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:rgba(255,255,255,0.7);font-size:13px;cursor:pointer;text-align:left;">👥 Friends — social circle</button>
+			<button class="preset-btn" data-preset="family" style="padding:10px 16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:rgba(255,255,255,0.7);font-size:13px;cursor:pointer;text-align:left;">🏠 Family — relatives &amp; partners</button>
+			<button class="preset-btn" data-preset="work" style="padding:10px 16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:rgba(255,255,255,0.7);font-size:13px;cursor:pointer;text-align:left;">💼 Work — colleagues &amp; mentors</button>
+			<button class="preset-btn" data-preset="romantic" style="padding:10px 16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:rgba(255,255,255,0.7);font-size:13px;cursor:pointer;text-align:left;">💝 Romantic — relationships</button>
+		</div>
+		<button id="preset-back" style="background:none;border:none;color:rgba(255,255,255,0.3);font-size:13px;cursor:pointer;">← Back</button>
+	</div>
+
+	<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+	<script src="script.js"></script>
+</body>
+</html>
